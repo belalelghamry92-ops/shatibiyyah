@@ -1,24 +1,35 @@
-const CORE = './';
+const VERSION = '7';
+const CORE_CACHE = 'shatibiyyah-core-v' + VERSION;
+const AUDIO_CACHE = 'shatibiyyah-audio-v1';
 const CORE_ASSETS = [
-  './', './index.html', './manifest.webmanifest',
+  './', './index.html', './manifest.webmanifest', './version.json',
   './AmiriQuran-arabic.woff2', './Cairo-arabic.woff2',
   './icon-192.png', './icon-512.png'
 ];
-const AUDIO_CACHE = 'shatibiyyah-audio-v1';
-const CORE_CACHE = 'shatibiyyah-core-v6';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CORE_CACHE).then(c => c.addAll(CORE_ASSETS)).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CORE_CACHE);
+    await Promise.all(CORE_ASSETS.map(u =>
+      fetch(new Request(u, {cache: 'reload'})).then(r => { if (r && r.ok) return c.put(u, r); }).catch(() => {})
+    ));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(k => k !== CORE_CACHE && k !== AUDIO_CACHE).map(k => caches.delete(k))
-  )).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CORE_CACHE && k !== AUDIO_CACHE).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 function isAudio(url) {
   return /\.(mp3|m4a|ogg)(\?|$)/i.test(url.pathname) || /archive\.org$/.test(url.hostname) || /islamway|islamweb/.test(url.hostname);
+}
+function isFresh(url) {
+  return /\.(html|js|css|json|webmanifest)(\?|$)/i.test(url.pathname) || url.pathname.endsWith('/');
 }
 
 self.addEventListener('fetch', e => {
@@ -27,8 +38,6 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   if (isAudio(url)) {
-    // runtime cache: keep a copy the first time a باب is played, so it works offline after that.
-    // Media elements ask with Range headers, so serve byte slices out of the cached copy.
     e.respondWith((async () => {
       const cache = await caches.open(AUDIO_CACHE);
       let res = await cache.match(req.url);
@@ -63,26 +72,32 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  if (req.mode === 'navigate' || (req.destination === 'document')) {
+  // network-first for the app shell: never serve a stale page to a returning visitor
+  if (req.mode === 'navigate' || isFresh(url)) {
     e.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
-      const hit = await cache.match('./index.html');
-      const net = fetch(req).then(res => { cache.put('./index.html', res.clone()).catch(()=>{}); return res; }).catch(() => null);
-      return hit || (await net) || new Response('غير متصل', {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8'}});
+      try {
+        const fresh = await fetch(new Request(req, {cache: 'no-store'}));
+        if (fresh && fresh.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, fresh.clone()).catch(() => {});
+        return fresh;
+      } catch (err) {
+        const hit = await cache.match(req.mode === 'navigate' ? './index.html' : req);
+        if (hit) return hit;
+        return new Response('غير متصل', {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8'}});
+      }
     })());
     return;
   }
 
+  // fonts, icons: cache-first
   e.respondWith((async () => {
     const cache = await caches.open(CORE_CACHE);
     const hit = await cache.match(req);
     if (hit) return hit;
     try {
       const res = await fetch(req);
-      if (res && res.ok && url.origin === location.origin) cache.put(req, res.clone()).catch(()=>{});
+      if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
       return res;
-    } catch (err) {
-      return new Response('', {status: 504});
-    }
+    } catch (err) { return new Response('', {status: 504}); }
   })());
 });

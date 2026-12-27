@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>متن الشاطبية — قارئ</title>
 <meta name="theme-color" content="#123c2b">
+<meta name="app-version" content="7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -123,6 +124,8 @@ body.m-ajiz li.v .ajiz:hover,body.m-bayt li.v .sadr:hover{opacity:.45}
 footer.foot{padding:26px 0 40px;color:var(--muted);font-size:.8rem;text-align:center}
 footer.foot a{color:var(--green-2)}
 .hide{display:none!important}
+.updatebar{position:sticky;top:0;z-index:70;background:#b1873a;color:#fffdf6;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 12px;font-size:.9rem}
+.updatebar button{background:#fffdf6;color:#123c2b;border:0;border-radius:8px;padding:5px 12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -138,6 +141,8 @@ footer.foot a{color:var(--green-2)}
     </div>
   </div>
 </header>
+
+<div class="updatebar hide" id="updatebar"><span>في نسخة جديدة من القارئ</span><button id="updateBtn">حدّث دلوقتي</button></div>
 
 <div class="toolbar">
   <div class="wrap">
@@ -353,15 +358,69 @@ function speakVerse(n) {
 }
 window.speakVerse = speakVerse;
 
+let lastTap = 0;
+function verseTap(e) {
+  const li = e.target.closest('li.v'); if (!li) return;
+  const now = Date.now();
+  if (now - lastTap < 350) return;
+  lastTap = now;
+  const hem = e.target.closest('.sadr,.ajiz');
+  if (hem && mode !== 'read') hem.classList.add('revealed');
+  speakVerse(+li.dataset.n);
+}
+// pointerup/touchend first: a tap still speaks even if the browser turned it into a text selection
+content.addEventListener('pointerup', verseTap);
+content.addEventListener('touchend', e => { if (e.target.closest('li.v')) { verseTap(e); } }, {passive: true});
+content.addEventListener('click', verseTap);
 content.addEventListener('contextmenu', e => { if (e.target.closest('li.v')) e.preventDefault(); });
 content.addEventListener('selectstart', e => { if (e.target.closest('li.v')) e.preventDefault(); });
-content.addEventListener('click', e => {
-  const li = e.target.closest('li.v'); if (!li) return;
-  if (e.target.closest('.num')) { e.preventDefault(); speakVerse(+li.dataset.n); return; }
-  const hem = e.target.closest('.sadr,.ajiz');
-  if (hem && mode !== 'read') hem.classList.add('revealed'); // reveal first, then read it
-  speakVerse(+li.dataset.n);
+document.addEventListener('selectionchange', () => {
+  const s = window.getSelection();
+  if (s && !s.isCollapsed && s.anchorNode && s.anchorNode.parentElement && s.anchorNode.parentElement.closest('li.v')) s.removeAllRanges();
 });
+
+/* ---------- keep the installed copy current ---------- */
+const APP_VERSION = document.querySelector('meta[name="app-version"]').content;
+const updatebar = document.getElementById('updatebar');
+function showUpdate() { if (updatebar) updatebar.classList.remove('hide'); }
+document.getElementById('updateBtn').onclick = async () => {
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map(r => r.update()));
+    const ks = await caches.keys();
+    await Promise.all(ks.map(k => caches.delete(k)));
+  } catch (e) {}
+  location.reload();
+};
+async function checkVersion() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'});
+    const j = await r.json();
+    if (j && j.version && String(j.version) !== String(APP_VERSION)) showUpdate();
+  } catch (e) {}
+}
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'});
+      reg.update().catch(() => {});
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(); });
+      });
+      setTimeout(checkVersion, 1500);
+    } catch (e) {}
+  });
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    if (sessionStorage.getItem('shat.reloaded')) return;
+    reloaded = true;
+    sessionStorage.setItem('shat.reloaded', '1');
+    location.reload();
+  });
+}
 
 /* ---------- quiz ---------- */
 const NAMES = ['نافع', 'ابن كثير', 'أبو عمرو', 'ابن عامر', 'عاصم', 'حمزة', 'الكسائي', 'خلف', 'خلاد', 'ورش', 'قالون', 'شعبة', 'حفص', 'هشام', 'ابن ذكوان', 'السوسي', 'الدوري', 'البزي', 'قنبل', 'شعيب', 'ابن جماز', 'يعقوب', 'إدريس', 'أبو جعفر', 'رويس', 'روح'];
@@ -507,9 +566,6 @@ function renderScore() {
 let deferred = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; });
 $('#installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); deferred = null; $('#installBtn').hidden = true; };
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-}
 </script>
 </body>
 </html>
