@@ -1,4 +1,4 @@
-const VERSION = '7';
+const VERSION = '8';
 const CORE_CACHE = 'shatibiyyah-core-v' + VERSION;
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
 const CORE_ASSETS = [
@@ -22,6 +22,11 @@ self.addEventListener('activate', e => {
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => k !== CORE_CACHE && k !== AUDIO_CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
+    // pull already-open tabs onto the new version straight away
+    try {
+      const cls = await self.clients.matchAll({type: 'window'});
+      for (const c of cls) { try { await c.navigate(c.url); } catch (err) {} }
+    } catch (err) {}
   })());
 });
 
