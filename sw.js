@@ -1,4 +1,4 @@
-const VERSION = '11';
+const VERSION = '12';
 const CORE_CACHE = 'shatibiyyah-core-v' + VERSION;
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
 const INFLIGHT = new Set();

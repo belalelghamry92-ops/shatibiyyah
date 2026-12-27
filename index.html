@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>متن الشاطبية — قارئ</title>
 <meta name="theme-color" content="#123c2b">
-<meta name="app-version" content="11">
+<meta name="app-version" content="12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -320,7 +320,7 @@ function playSection(i, track) {
   const t = sec.audio[curTrack];
   audio.src = t.u;
   pTitle.textContent = sec.t.replace(/[()]/g, '').trim() + (sec.audio.length > 1 ? ' — ' + t.t : '');
-  dl.href = t.u; dl.setAttribute('download', t.u.split('/').pop());
+  dl.href = t.u; dl.setAttribute('download', t.u.split('/').pop()); dl.textContent = 'تحميل الباب';
   player.classList.remove('hide');
   audio.play().catch(() => {});
   $$('li.v.playing').forEach(x => x.classList.remove('playing'));
@@ -365,7 +365,7 @@ function playVerse(n) {
   audio.onerror = () => { audio.onerror = null; speakVerse(n); };
   audio.src = url;
   pTitle.textContent = 'بيت ' + ar(n) + ' — بصوت د. أيمن سويد';
-  dl.href = url; dl.setAttribute('download', n + '.mp3');
+  dl.href = url; dl.setAttribute('download', n + '.mp3'); dl.textContent = 'تحميل البيت';
   player.classList.remove('hide');
   const p = audio.play();
   if (p && p.catch) p.catch(() => {});
