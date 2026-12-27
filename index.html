@@ -76,6 +76,9 @@ li.v .txt{flex:1;font-family:'Amiri Quran','Scheherazade New',serif;font-size:va
 li.v .sadr,li.v .ajiz{transition:filter .18s,opacity .18s}
 li.v .sep{color:var(--gold);padding:0 .35em;font-size:.8em}
 li.v.hit{background:#fff8dc}
+li.v.speaking{background:#f3f8ee}
+li.v .num{cursor:pointer}
+.tip{font-size:.72rem;color:var(--muted);padding:0 16px 10px;margin-top:-6px}
 mark{background:#ffe9a8;color:inherit;padding:0 .1em;border-radius:3px}
 
 /* memorisation */
@@ -152,6 +155,8 @@ footer.foot a{color:var(--green-2)}
     <div id="content"></div>
   </div>
 </main>
+
+<div class="tip" id="tip">دوس على أي بيت يقراه لك صوت الجهاز للتدريب · التلاوة الأصلية بزرار «تلاوة الباب»</div>
 
 <div class="player hide" id="player">
   <div class="wrap">
@@ -316,6 +321,37 @@ document.addEventListener('click', e => {
 audio.addEventListener('ended', () => {
   const sec = S[curAudio];
   if (sec && sec.audio.length > curTrack + 1) playSection(curAudio, curTrack + 1);
+});
+
+/* ---------- tap a verse to hear it ---------- */
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices() || [];
+  voice = vs.find(v => /^ar/i.test(v.lang)) || null;
+}
+pickVoice();
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
+
+function speakVerse(n) {
+  if (!('speechSynthesis' in window)) return false;
+  const v = V[n - 1]; if (!v) return false;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(v.s + ' … ' + v.a);
+  u.lang = 'ar-SA';
+  if (voice) u.voice = voice;
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
+  const li = document.getElementById('v' + n);
+  if (li) { li.classList.add('speaking'); setTimeout(() => li.classList.remove('speaking'), 1200); }
+  return true;
+}
+window.speakVerse = speakVerse;
+
+content.addEventListener('click', e => {
+  const li = e.target.closest('li.v'); if (!li) return;
+  if (e.target.closest('.sadr,.ajiz') && mode !== 'read') return; // memorisation tap reveals first
+  if (e.target.closest('.spk')) return;
+  speakVerse(+li.dataset.n);
 });
 
 /* ---------- quiz ---------- */
