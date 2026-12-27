@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>متن الشاطبية — قارئ</title>
 <meta name="theme-color" content="#123c2b">
-<meta name="app-version" content="12">
+<meta name="app-version" content="13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -172,7 +172,7 @@ footer.foot a{color:var(--green-2)}
 
 <div class="player hide" id="player">
   <div class="wrap">
-    <div class="info"><b id="pTitle">—</b><div class="note">التسجيل من مصدره الأصلي (أرشيف الإنترنت — قراءة أيمن رشدي سويد). يحتاج إنترنت أول مرة فقط، وبعد كده الباب اللي سمعته يشتغل أوفلاين.</div></div>
+    <div class="info"><b id="pTitle">—</b><div class="note" id="pNote">التسجيل بصوت د. أيمن سويد من مصدره الأصلي على الإنترنت. يحتاج نت أول مرة بس، وبعدها اللي سمعته يشتغل أوفلاين.</div></div>
     <audio id="audio" controls preload="none"></audio>
     <a class="dl" id="dl" href="#" target="_blank" rel="noopener">تحميل الباب</a>
   </div>
@@ -191,7 +191,7 @@ footer.foot a{color:var(--green-2)}
 
 <footer class="foot">
   <div class="wrap">
-    النص من <a href="https://takw.in/reader.php?matn=%D8%A7%D9%84%D8%B4%D8%A7%D8%B7%D8%A8%D9%8A%D8%A9" target="_blank" rel="noopener">نسخة مُشكَّلة منشورة على takw.in</a>، والتسجيلات الصوتية لأيمن رشدي سويد من <a href="https://archive.org/details/539-ayman-sewed_qrtoba-audio-series-3432" target="_blank" rel="noopener">أرشيف الإنترنت</a>.
+    النص من <a href="https://takw.in/reader.php?matn=%D8%A7%D9%84%D8%B4%D8%A7%D8%B7%D8%A8%D9%8A%D8%A9" target="_blank" rel="noopener">نسخة مُشكَّلة منشورة على takw.in</a>. الصوت بصوت د. أيمن سويد: قراءة الأبيات من <a href="https://alshatibiyyah.com/" target="_blank" rel="noopener">زاد المقرئ</a>، وتلاوة الباب الكاملة من <a href="https://archive.org/details/539-ayman-sewed_qrtoba-audio-series-3432" target="_blank" rel="noopener">أرشيف الإنترنت</a>.
   </div>
 </footer>
 
@@ -320,6 +320,7 @@ function playSection(i, track) {
   const t = sec.audio[curTrack];
   audio.src = t.u;
   pTitle.textContent = sec.t.replace(/[()]/g, '').trim() + (sec.audio.length > 1 ? ' — ' + t.t : '');
+  const pn2 = document.getElementById('pNote'); if (pn2) pn2.textContent = 'التلاوة الكاملة من أرشيف الإنترنت (قراءة أيمن رشدي سويد) — تحتاج نت أول مرة بس، وبعدها الباب اللي سمعته يشتغل أوفلاين.';
   dl.href = t.u; dl.setAttribute('download', t.u.split('/').pop()); dl.textContent = 'تحميل الباب';
   player.classList.remove('hide');
   audio.play().catch(() => {});
@@ -365,6 +366,7 @@ function playVerse(n) {
   audio.onerror = () => { audio.onerror = null; speakVerse(n); };
   audio.src = url;
   pTitle.textContent = 'بيت ' + ar(n) + ' — بصوت د. أيمن سويد';
+  const pn = document.getElementById('pNote'); if (pn) pn.textContent = 'قراءة البيت من مصدرها الأصلي (زاد المقرئ) — تحتاج نت أول مرة بس، وبعدها البيت ده يشتغل أوفلاين.';
   dl.href = url; dl.setAttribute('download', n + '.mp3'); dl.textContent = 'تحميل البيت';
   player.classList.remove('hide');
   const p = audio.play();
