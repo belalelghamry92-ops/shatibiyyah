@@ -1,4 +1,4 @@
-const VERSION = '8';
+const VERSION = '9';
 const CORE_CACHE = 'shatibiyyah-core-v' + VERSION;
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
 const CORE_ASSETS = [

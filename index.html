@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>متن الشاطبية — قارئ</title>
 <meta name="theme-color" content="#123c2b">
-<meta name="app-version" content="8">
+<meta name="app-version" content="9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -84,6 +84,7 @@ li.v .sadr,li.v .ajiz{transition:filter .18s,opacity .18s}
 li.v .sep{color:var(--gold);padding:0 .35em;font-size:.8em}
 li.v.hit{background:#fff8dc}
 li.v.speaking{background:#f3f8ee}
+li.v.playing{background:#eef6ec;box-shadow:inset 3px 0 0 var(--gold)}
 li.v .num{cursor:pointer}
 .tip{font-size:.72rem;color:var(--muted);padding:0 16px 10px;margin-top:-6px}
 mark{background:#ffe9a8;color:inherit;padding:0 .1em;border-radius:3px}
@@ -167,7 +168,7 @@ footer.foot a{color:var(--green-2)}
   </div>
 </main>
 
-<div class="tip" id="tip">دوس على أي بيت يقراه لك صوت الجهاز للتدريب · التلاوة الأصلية بزرار «تلاوة الباب»</div>
+<div class="tip" id="tip">دوس على رقم البيت أو على البيت يقراه لك الشيخ أيمن سويد · والتلاوة الكاملة بزرار «تلاوة الباب»</div>
 
 <div class="player hide" id="player">
   <div class="wrap">
@@ -322,6 +323,7 @@ function playSection(i, track) {
   dl.href = t.u; dl.setAttribute('download', t.u.split('/').pop());
   player.classList.remove('hide');
   audio.play().catch(() => {});
+  $$('li.v.playing').forEach(x => x.classList.remove('playing'));
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-audio]');
@@ -334,7 +336,8 @@ audio.addEventListener('ended', () => {
   if (sec && sec.audio.length > curTrack + 1) playSection(curAudio, curTrack + 1);
 });
 
-/* ---------- tap a verse to hear it ---------- */
+/* ---------- tap a verse to hear it (real recitation, per verse) ---------- */
+const VERSE_AUDIO = 'https://audio.alshatibiyyah.com/swaid/';
 let voice = null;
 function pickVoice() {
   const vs = speechSynthesis.getVoices() || [];
@@ -343,7 +346,7 @@ function pickVoice() {
 pickVoice();
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 
-function speakVerse(n) {
+function speakVerse(n) { // fallback: device voice
   if (!('speechSynthesis' in window)) return false;
   const v = V[n - 1]; if (!v) return false;
   speechSynthesis.cancel();
@@ -352,11 +355,28 @@ function speakVerse(n) {
   if (voice) u.voice = voice;
   u.rate = 0.85;
   speechSynthesis.speak(u);
-  const li = document.getElementById('v' + n);
-  if (li) { li.classList.add('speaking'); setTimeout(() => li.classList.remove('speaking'), 1200); }
   return true;
 }
-window.speakVerse = speakVerse;
+
+function playVerse(n) {
+  const v = V[n - 1]; if (!v) return;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const url = VERSE_AUDIO + n + '.mp3';
+  audio.onerror = () => { audio.onerror = null; speakVerse(n); };
+  audio.src = url;
+  pTitle.textContent = 'بيت ' + ar(n) + ' — بصوت د. أيمن سويد';
+  dl.href = url; dl.setAttribute('download', n + '.mp3');
+  player.classList.remove('hide');
+  const p = audio.play();
+  if (p && p.catch) p.catch(() => {});
+  const li = document.getElementById('v' + n);
+  if (li) {
+    $$('li.v.playing').forEach(x => x.classList.remove('playing'));
+    li.classList.add('playing');
+    setTimeout(() => li.classList.remove('playing'), 1500);
+  }
+}
+window.playVerse = playVerse;
 
 let lastTap = 0;
 function verseTap(e) {
@@ -366,7 +386,7 @@ function verseTap(e) {
   lastTap = now;
   const hem = e.target.closest('.sadr,.ajiz');
   if (hem && mode !== 'read') hem.classList.add('revealed');
-  speakVerse(+li.dataset.n);
+  playVerse(+li.dataset.n);
 }
 // pointerup/touchend first: a tap still speaks even if the browser turned it into a text selection
 content.addEventListener('pointerup', verseTap);
