@@ -5,7 +5,7 @@ const CORE_ASSETS = [
   './icon-192.png', './icon-512.png'
 ];
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
-const CORE_CACHE = 'shatibiyyah-core-v4';
+const CORE_CACHE = 'shatibiyyah-core-v6';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CORE_CACHE).then(c => c.addAll(CORE_ASSETS)).catch(() => {}).then(() => self.skipWaiting()));

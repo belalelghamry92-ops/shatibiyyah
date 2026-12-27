@@ -69,9 +69,15 @@ aside h3{margin:8px 8px 10px;font-size:.95rem;color:var(--muted);font-weight:700
 .sec-actions button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;font-size:.82rem;color:var(--green)}
 .sec-actions button:hover{background:#eef4ec}
 ol.verses{list-style:none;margin:0;padding:6px 0 14px}
+#content,#content *{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none}
+li.v{touch-action:manipulation}
+li.v .num{touch-action:manipulation}
 li.v{display:flex;gap:12px;align-items:flex-start;padding:10px 16px;border-bottom:1px dashed #eee7d6;scroll-margin-top:80px}
 li.v:last-child{border-bottom:0}
-li.v .num{flex:0 0 auto;min-width:34px;height:34px;border-radius:50%;border:1px solid var(--gold-2);color:var(--gold);display:grid;place-items:center;font-size:.8rem;font-family:'Cairo';background:#fdfaf0;margin-top:.35em}
+li.v .num{flex:0 0 auto;min-width:38px;height:38px;border-radius:50%;border:1px solid var(--gold-2);color:var(--gold);display:grid;place-items:center;font-size:.85rem;font-family:'Cairo';background:#fdfaf0;margin-top:.3em;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .12s,box-shadow .12s}
+li.v .num:hover{background:#fbf2d9;box-shadow:0 0 0 3px rgba(177,135,58,.12)}
+li.v .num:active{transform:scale(.92);background:#f6e9c6}
+li.v .num::after{content:'';position:absolute;inset:auto}
 li.v .txt{flex:1;font-family:'Amiri Quran','Scheherazade New',serif;font-size:var(--fs);line-height:2.15;text-align:justify;text-align-last:right}
 li.v .sadr,li.v .ajiz{transition:filter .18s,opacity .18s}
 li.v .sep{color:var(--gold);padding:0 .35em;font-size:.8em}
@@ -212,7 +218,7 @@ S.forEach((sec, i) => {
   for (let k = 0; k < sec.count; k++) {
     const n = sec.start + k;
     const v = V[n - 1];
-    html += `<li class="v" id="v${n}" data-n="${n}"><span class="num">${ar(n)}</span><span class="txt"><span class="sadr">${v.s}</span><span class="sep">✽</span><span class="ajiz">${v.a}</span></span></li>`;
+    html += `<li class="v" id="v${n}" data-n="${n}"><button class="num" type="button" aria-label="اقرأ البيت ${ar(n)}" title="اقرأ البيت">${ar(n)}</button><span class="txt"><span class="sadr">${v.s}</span><span class="sep">✽</span><span class="ajiz">${v.a}</span></span></li>`;
   }
   html += `</ol></section>`;
 });
@@ -347,8 +353,11 @@ function speakVerse(n) {
 }
 window.speakVerse = speakVerse;
 
+content.addEventListener('contextmenu', e => { if (e.target.closest('li.v')) e.preventDefault(); });
+content.addEventListener('selectstart', e => { if (e.target.closest('li.v')) e.preventDefault(); });
 content.addEventListener('click', e => {
   const li = e.target.closest('li.v'); if (!li) return;
+  if (e.target.closest('.num')) { e.preventDefault(); speakVerse(+li.dataset.n); return; }
   const hem = e.target.closest('.sadr,.ajiz');
   if (hem && mode !== 'read') hem.classList.add('revealed'); // reveal first, then read it
   speakVerse(+li.dataset.n);
