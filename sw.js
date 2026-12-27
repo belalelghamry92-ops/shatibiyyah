@@ -1,6 +1,7 @@
-const VERSION = '9';
+const VERSION = '10';
 const CORE_CACHE = 'shatibiyyah-core-v' + VERSION;
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
+const INFLIGHT = new Set();
 const CORE_ASSETS = [
   './', './index.html', './manifest.webmanifest', './version.json',
   './AmiriQuran-arabic.woff2', './Cairo-arabic.woff2',
@@ -45,34 +46,43 @@ self.addEventListener('fetch', e => {
   if (isAudio(url)) {
     e.respondWith((async () => {
       const cache = await caches.open(AUDIO_CACHE);
-      let res = await cache.match(req.url);
-      if (!res) {
-        let full;
-        try { full = await fetch(req.url, {mode: 'cors', credentials: 'omit'}); }
-        catch (err) { full = await fetch(req.url); }
-        if (!full || !(full.ok || full.type === 'opaque')) return full;
-        if (full.ok) cache.put(req.url, full.clone()).catch(() => {});
-        res = full;
+      const hit = await cache.match(req.url, {ignoreVary: true});
+      if (hit) {
+        if (hit.type === 'opaque') return hit;
+        const range = req.headers.get('range');
+        if (!range) return hit;
+        try {
+          const blob = await hit.blob();
+          const m = /bytes=(\d+)-(\d*)/.exec(range);
+          if (!m) return hit;
+          const start = +m[1];
+          const end = m[2] ? Math.min(+m[2], blob.size - 1) : blob.size - 1;
+          const slice = blob.slice(start, end + 1);
+          return new Response(slice, {
+            status: 206, statusText: 'Partial Content',
+            headers: {
+              'Content-Type': hit.headers.get('Content-Type') || 'audio/mpeg',
+              'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
+              'Accept-Ranges': 'bytes',
+              'Content-Length': String(slice.size)
+            }
+          });
+        } catch (err) { return hit; }
       }
-      const range = req.headers.get('range');
-      if (!range || res.type === 'opaque') return res;
-      try {
-        const blob = await res.blob();
-        const m = /bytes=(\d+)-(\d*)/.exec(range);
-        if (!m) return res;
-        const start = +m[1];
-        const end = m[2] ? Math.min(+m[2], blob.size - 1) : blob.size - 1;
-        const slice = blob.slice(start, end + 1);
-        return new Response(slice, {
-          status: 206, statusText: 'Partial Content',
-          headers: {
-            'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg',
-            'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
-            'Accept-Ranges': 'bytes',
-            'Content-Length': String(slice.size)
-          }
-        });
-      } catch (err) { return res; }
+      // not cached yet: fill the cache in the background, never block playback
+      if (!INFLIGHT.has(req.url)) {
+        INFLIGHT.add(req.url);
+        fetch(new Request(req.url, {mode: 'no-cors'}))
+          .then(r => { if (r && (r.ok || r.type === 'opaque')) return cache.put(req.url, r.clone()); })
+          .catch(() => {})
+          .then(() => INFLIGHT.delete(req.url));
+      }
+      try { return await fetch(req); }
+      catch (err) {
+        const any = await cache.match(req.url, {ignoreVary: true});
+        if (any) return any;
+        return new Response('', {status: 504});
+      }
     })());
     return;
   }
