@@ -5,7 +5,7 @@ const CORE_ASSETS = [
   './icon-192.png', './icon-512.png'
 ];
 const AUDIO_CACHE = 'shatibiyyah-audio-v1';
-const CORE_CACHE = 'shatibiyyah-core-v1';
+const CORE_CACHE = 'shatibiyyah-core-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CORE_CACHE).then(c => c.addAll(CORE_ASSETS)).catch(() => {}).then(() => self.skipWaiting()));
@@ -27,16 +27,38 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   if (isAudio(url)) {
-    // runtime cache: keep a copy the first time a باب is played, so it works offline after that
+    // runtime cache: keep a copy the first time a باب is played, so it works offline after that.
+    // Media elements ask with Range headers, so serve byte slices out of the cached copy.
     e.respondWith((async () => {
       const cache = await caches.open(AUDIO_CACHE);
-      const hit = await cache.match(req.url);
-      if (hit) return hit;
-      const res = await fetch(req);
-      if (res && (res.ok || res.type === 'opaque')) {
-        if (!req.headers.get('range')) cache.put(req.url, res.clone()).catch(() => {});
+      let res = await cache.match(req.url);
+      if (!res) {
+        let full;
+        try { full = await fetch(req.url, {mode: 'cors', credentials: 'omit'}); }
+        catch (err) { full = await fetch(req.url); }
+        if (!full || !(full.ok || full.type === 'opaque')) return full;
+        if (full.ok) cache.put(req.url, full.clone()).catch(() => {});
+        res = full;
       }
-      return res;
+      const range = req.headers.get('range');
+      if (!range || res.type === 'opaque') return res;
+      try {
+        const blob = await res.blob();
+        const m = /bytes=(\d+)-(\d*)/.exec(range);
+        if (!m) return res;
+        const start = +m[1];
+        const end = m[2] ? Math.min(+m[2], blob.size - 1) : blob.size - 1;
+        const slice = blob.slice(start, end + 1);
+        return new Response(slice, {
+          status: 206, statusText: 'Partial Content',
+          headers: {
+            'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg',
+            'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(slice.size)
+          }
+        });
+      } catch (err) { return res; }
     })());
     return;
   }

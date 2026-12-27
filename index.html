@@ -284,8 +284,10 @@ searchEl.addEventListener('input', () => {
   if (q.length < 2) { hits = []; return; }
   hits = [];
   $$('li.v').forEach(li => {
+    const sec = li.closest('.sec');
+    const secTitle = sec ? norm(sec.querySelector('h2 span').textContent) : '';
     const t = norm(li.textContent);
-    if (t.includes(q)) { li.classList.add('hit'); hits.push(li); }
+    if (t.includes(q) || (secTitle && secTitle.includes(q))) { li.classList.add('hit'); hits.push(li); }
     else li.classList.add('hide');
   });
   $$('.sec').forEach(sec => { const any = sec.querySelector('li.v:not(.hide)'); sec.classList.toggle('hide', !any); });
