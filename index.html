@@ -349,8 +349,8 @@ window.speakVerse = speakVerse;
 
 content.addEventListener('click', e => {
   const li = e.target.closest('li.v'); if (!li) return;
-  if (e.target.closest('.sadr,.ajiz') && mode !== 'read') return; // memorisation tap reveals first
-  if (e.target.closest('.spk')) return;
+  const hem = e.target.closest('.sadr,.ajiz');
+  if (hem && mode !== 'read') hem.classList.add('revealed'); // reveal first, then read it
   speakVerse(+li.dataset.n);
 });
 
